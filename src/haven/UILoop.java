@@ -79,7 +79,7 @@ public abstract class UILoop implements Console.Directory {
     public UI newui(UI.Runner fun) {
 	if(audio == null)
 	    audio = new Audio.Root(audiosink());
-	UI prevui, newui = new UI(wnd, audio, new Coord(wnd.size()), fun);
+	UI prevui, newui = new UI(wnd, audio, wnd.size().max(1, 1), fun);
 	newui.env = this.env;
 	newui.cons.add(this);
 	synchronized(uilock) {
