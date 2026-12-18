@@ -107,9 +107,9 @@ jobs:
           TAG: ${{ steps.publish.outputs.tag }}
         run: gh workflow run pages.yml --ref master -f "tag=$TAG"
 
-      # dispatched by name for the same reason; a beta is announced as a release is
-      - name: Announce it on Discord
-        if: steps.publish.outputs.tag != ''
+      # dispatched by name for the same reason; a beta is not announced
+      - name: Announce the release on Discord
+        if: steps.publish.outputs.tag != '' && github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.publish.outputs.tag }}

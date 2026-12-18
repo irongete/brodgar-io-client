@@ -1,12 +1,12 @@
-# Every beta is announced in the Discord channel #betas and every release in #releases, each through its
-# channel's webhook, which the repository secrets DISCORD_WEBHOOK_BETAS and DISCORD_WEBHOOK_RELEASES hold;
-# without its secret a version is not announced, and the run says so. A version published by hand
+# Every release is announced in the Discord channel #releases, through its webhook, which the repository secret
+# DISCORD_WEBHOOK_RELEASES holds; without it nothing is sent, and the run says so. A beta is not announced.
+# A release published by hand
 # (publish.ps1) fires the release event here, and one published by the Publish workflow dispatches this one
 # with its tag, since an event raised with the workflow's own token starts no other workflow. The Run
 # workflow button announces the tag it is given, again if it already was.
 #
 # A release is told by its page under docs/changelog/ on master, where a page committed after its tag is too;
-# a beta, and a release with no page yet, by the notes GitHub shows, which are the commit subjects.
+# one with no page yet, by the notes GitHub shows, which are the commit subjects.
 name: Discord
 run-name: brodgar-io-client-discord-${{ github.event.release.tag_name || inputs.tag }}
 
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "The beta or release to announce"
+        description: "The release to announce"
         required: true
         type: string
 
@@ -25,23 +25,22 @@ permissions:
 
 jobs:
   announce:
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
       - name: Announce it
         env:
           GH_TOKEN: ${{ github.token }}
-          BETAS: ${{ secrets.DISCORD_WEBHOOK_BETAS }}
-          RELEASES: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json name,body,url,isPrerelease,isDraft,publishedAt > release.json
           if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = 'true' ]; then
-            secret=DISCORD_WEBHOOK_BETAS webhook="$BETAS"
-          else
-            secret=DISCORD_WEBHOOK_RELEASES webhook="$RELEASES"
+            echo "$TAG is a beta: only a release is announced" >&2
+            exit 1
           fi
-          if [ -z "$webhook" ]; then
-            echo "::warning::the secret $secret is not set: $TAG was not announced"
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning::the secret DISCORD_WEBHOOK_RELEASES is not set: $TAG was not announced"
             exit 0
           fi
           rm -f changelog.md
@@ -57,10 +56,9 @@ jobs:
               r = json.load(f)
           if r["isDraft"]:
               raise SystemExit("a draft is not announced")
-          beta = r["isPrerelease"]
           text = r["body"]
           more = r["url"]
-          if not beta and os.path.exists("changelog.md"):
+          if os.path.exists("changelog.md"):
               with open("changelog.md", encoding="utf-8") as f:
                   page = f.read()
               # the page as a Discord post: less its title and date line, a part a small heading, a system bold
@@ -102,8 +100,8 @@ jobs:
                   "title": r["name"][:256],
                   "url": r["url"],
                   "description": "\n".join(lines),
-                  "color": 0xE67E22 if beta else 0x2ECC71,
-                  "footer": {"text": "Beta channel" if beta else "Release"},
+                  "color": 0x2ECC71,
+                  "footer": {"text": "Release"},
                   "timestamp": r["publishedAt"],
               }],
               # a commit subject never pings anybody
@@ -113,5 +111,5 @@ jobs:
               json.dump(message, f)
           PY
           curl --silent --show-error --fail-with-body --retry 3 -H 'Content-Type: application/json' \
-            --data-binary @message.json "$webhook?wait=true" > /dev/null
+            --data-binary @message.json "$WEBHOOK?wait=true" > /dev/null
           echo "Announced $TAG." >> "$GITHUB_STEP_SUMMARY"
