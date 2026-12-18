@@ -1345,9 +1345,14 @@ public class Ambience {
 		droprain();
 	    } else {
 		if((rain == null) && (w.rain > 0)) {
-		    AmbRain nr = new AmbRain();
-		    rainslot = mv.drawadd(nr);
-		    rain = nr;
+		    try {
+			AmbRain nr = new AmbRain();
+			rainslot = mv.drawadd(nr);
+			rain = nr;
+		    } catch(Loading l) {
+			/* The rain is lit, so it compiles with whatever shadows the light -- the game's own
+			 * cloud shadow among it, whose texture may not be here yet: again next tick. */
+		    }
 		}
 		if(rain != null) {
 		    rain.spawn(glob.map::getzp, c2, dt, w.rain, w.wind, w.windvar);
