@@ -165,6 +165,6 @@ Audience: Developers working on the Java client internals in `src/`.
 
 ## 13. `docs/changelog/` — What Each Version Changed
 
-One page a version and its index, written only by `/changelog`, whose *The page* section is their
+One page a version and its index, written as the work lands and whole by `/changelog`, whose *The page* section is their
 standard. It is the one place under `docs/` that states history: §8 does not apply there, and
 nowhere else states it.

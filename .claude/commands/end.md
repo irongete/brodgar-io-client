@@ -75,6 +75,10 @@ the approval: the maintainer only runs it after verifying, so do not ask again. 
    The `NNN-` folder then stays exactly where it is and is frozen — nothing is appended, nothing is
    archived, no index is updated. It is done because no box is unchecked, which is derived.
 
+   **The changelog, before any commit.** Where this task changed what a player or an addon author sees,
+   add its bullet to the next release's page, `docs/changelog/v<N+1>.md`, as `CLAUDE.md`'s *The cycle*
+   says. The page and its index row are paths of this task, and they go in its commit.
+
 6. **Commit — on the feature's branch, and it carries ONLY what this task wrote.** The branch is
    `feature/<NNN>-<feature>`, the one `/implement` derived; `git rev-parse --abbrev-ref HEAD` says so,
    and anything else — `master` above all — stops the close: say where you are. Then stage the

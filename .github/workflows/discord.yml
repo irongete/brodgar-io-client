@@ -1,0 +1,117 @@
+# Every beta is announced in the Discord channel #betas and every release in #releases, each through its
+# channel's webhook, which the repository secrets DISCORD_WEBHOOK_BETAS and DISCORD_WEBHOOK_RELEASES hold;
+# without its secret a version is not announced, and the run says so. A version published by hand
+# (publish.ps1) fires the release event here, and one published by the Publish workflow dispatches this one
+# with its tag, since an event raised with the workflow's own token starts no other workflow. The Run
+# workflow button announces the tag it is given, again if it already was.
+#
+# A release is told by its page under docs/changelog/ on master, where a page committed after its tag is too;
+# a beta, and a release with no page yet, by the notes GitHub shows, which are the commit subjects.
+name: Discord
+run-name: brodgar-io-client-discord-${{ github.event.release.tag_name || inputs.tag }}
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The beta or release to announce"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Announce it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BETAS: ${{ secrets.DISCORD_WEBHOOK_BETAS }}
+          RELEASES: ${{ secrets.DISCORD_WEBHOOK_RELEASES }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json name,body,url,isPrerelease,isDraft,publishedAt > release.json
+          if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)" = 'true' ]; then
+            secret=DISCORD_WEBHOOK_BETAS webhook="$BETAS"
+          else
+            secret=DISCORD_WEBHOOK_RELEASES webhook="$RELEASES"
+          fi
+          if [ -z "$webhook" ]; then
+            echo "::warning::the secret $secret is not set: $TAG was not announced"
+            exit 0
+          fi
+          rm -f changelog.md
+          page="docs/changelog/$TAG.md"
+          if gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/$page?ref=master" > page.md; then
+            mv page.md changelog.md
+          else
+            echo "master holds no $page: announced with its GitHub notes"
+          fi
+          python3 - <<'PY'
+          import json, os, re
+          with open("release.json", encoding="utf-8") as f:
+              r = json.load(f)
+          if r["isDraft"]:
+              raise SystemExit("a draft is not announced")
+          beta = r["isPrerelease"]
+          text = r["body"]
+          more = r["url"]
+          if not beta and os.path.exists("changelog.md"):
+              with open("changelog.md", encoding="utf-8") as f:
+                  page = f.read()
+              # the page as a Discord post: less its title and date line, a part a small heading, a system bold
+              site = r["url"].split("/releases/")[0] + "/blob/master/docs/"
+              more = site + "changelog/" + os.environ["TAG"] + ".md"
+              out = []
+              for line in page.splitlines():
+                  if re.match(r"# |\*\*\d{4}-\d\d-\d\d\*\*", line):
+                      continue
+                  if line.startswith("### "):
+                      line = "**" + line[4:] + "**"
+                  elif line.startswith("## "):
+                      line = "### " + line[3:]
+                  else:
+                      # a link relative to the page leads nowhere from Discord: its text stays, and the line
+                      # ends with the first one, made whole
+                      links = re.findall(r"\[[^\]]*\]\((?!https?://)([^)]*)\)", line)
+                      line = re.sub(r"\[([^\]]*)\]\((?!https?://)[^)]*\)", r"\1", line)
+                      if links:
+                          url = site + os.path.normpath("changelog/" + links[0]).replace(os.sep, "/")
+                          line = re.sub(r"\.?$", " ([docs](" + url + ")).", line, count=1)
+                  # Discord draws the space round a heading itself
+                  if line:
+                      out.append(line)
+              if out:
+                  text = "\n".join(out)
+          # Discord refuses a description over 4096 characters: whole lines up to a margin below it
+          lines, size = [], 0
+          for line in text.splitlines():
+              size += len(line) + 1
+              if size > 3500:
+                  while lines and lines[-1].startswith(("### ", "**")):   # no heading with nothing under it
+                      lines.pop()
+                  lines.append("[... and more](%s)" % more)
+                  break
+              lines.append(line)
+          message = {
+              "embeds": [{
+                  "title": r["name"][:256],
+                  "url": r["url"],
+                  "description": "\n".join(lines),
+                  "color": 0xE67E22 if beta else 0x2ECC71,
+                  "footer": {"text": "Beta channel" if beta else "Release"},
+                  "timestamp": r["publishedAt"],
+              }],
+              # a commit subject never pings anybody
+              "allowed_mentions": {"parse": []},
+          }
+          with open("message.json", "w", encoding="utf-8") as f:
+              json.dump(message, f)
+          PY
+          curl --silent --show-error --fail-with-body --retry 3 -H 'Content-Type: application/json' \
+            --data-binary @message.json "$webhook?wait=true" > /dev/null
+          echo "Announced $TAG." >> "$GITHUB_STEP_SUMMARY"

@@ -116,8 +116,8 @@ The rules of the page:
 
 ## 4. Writing it
 
-1. Write `docs/changelog/<version>.md` (an existing page is rewritten whole: the command is the page's
-   only author).
+1. Write `docs/changelog/<version>.md` (an existing page is rewritten whole; the next release's has been
+   growing with the commits, so read it first and keep what it says that is still true).
 2. `docs/changelog/README.md`: the index, newest first — create it if missing:
 
    ```markdown

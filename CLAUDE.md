@@ -10,7 +10,7 @@ and a feature is built on a branch of its own (see *Branches and releases*).
 |---|---|
 | `docs/addons/**` | **The contract.** What the API *is*, always current. The only model `/plan` and `/implement` need |
 | `docs/client/**` | **The map of the upstream `haven` engine**: where each subsystem lives, what owns what, and the gotchas that cost time. Written only by the task that had to read that source anyway |
-| `docs/changelog/**` | **What each version changed**, one page a version and an index, for players and addon authors. Written only by `/changelog`, and never read by `/plan` or `/implement`: it is history, not what is in force |
+| `docs/changelog/**` | **What each version changed**, one page a version and an index, for players and addon authors. The next release's page grows with the commits (*The cycle*); `/changelog` writes one whole. Never read by `/plan` or `/implement`: it is history, not what is in force |
 | `src/` | The `haven` engine (upstream) and `src/io/brodgar/**` (ours) |
 | `addons/` | The task suite in flight, and nothing else. The maintainer's own addons live in the sibling repository `brodgar-io-client-addons` (`../brodgar-io-client-addons`, `build.xml`'s `addons.repo`); `etc/release-addons` names the ones a release ships |
 | `bin/addons/` | What the running client actually scans, beside the jar. `ant bin` fills it from the sibling repository and from `addons/`; a suite is copied here to be run, and gitignored |
@@ -18,7 +18,7 @@ and a feature is built on a branch of its own (see *Branches and releases*).
 | `specs/NNN-<feature>/` | `spec.md` · `plan.md` (its *Discarded alternatives* are the decision record) · `tasks.md`, plus the archived suites. Written once, then frozen |
 | `tools/` | The checkers that hold `docs/` to `src/`: every documented verb resolved against its own **receiver's** vocabulary, and every verb a refusal offers as a replacement. Run them when either side moves — they exit non-zero, and they state their own blind spots |
 | `docs/README.md` · `docs/_config.yml` · `docs/_layouts/` · `docs/assets/` · `.github/workflows/pages.yml` | The site, `irongete.github.io/brodgar-io-client`: `docs/` as of the newest release, built by Jekyll. The front page (*How to play*, the downloads, the index), the theme and its light/dark switch, and the workflow — `/plan` and `/implement` never touch them; a page under `docs/` is written for the reader, never for Jekyll |
-| `publish.ps1` · `etc/release-addons` · `.github/workflows/publish.yml` | The release: the script that builds, tags and publishes from `master` — the maintainer runs it, or CI does on a push to `master`; no command does — the list of addons a release ships, and the workflow |
+| `publish.ps1` · `etc/release-addons` · `.github/workflows/publish.yml` · `discord.yml` | The release: the script that builds, tags and publishes from `master` — the maintainer runs it, or CI does on a push to `master`; no command does — the list of addons a release ships, the workflow, and the one that announces each beta and release on Discord |
 | `DOCUMENTATION.md` | How a page under `docs/` is written |
 
 **If a fact is true of the API today, it lives in `docs/` and `src/` — nowhere else.** `ls specs/`
@@ -183,6 +183,14 @@ the whole block back. Nothing needs interpreting — that round trip is the form
 **`/plan <feature>`** (the branch off `master`, design, review, no commit) → **`/implement`** (one
 task, on the feature's branch; iterate with the maintainer until it passes) → **`/end`** (verify,
 close, commit everything — and when the last task closes, fast-forward the branch into `master`).
+
+**The next release's page is written as the work lands, never at the end.** A commit that changes what a
+player or an addon author sees — a task's `/end`, or a fix made outside the cycle — carries its own
+bullet in `docs/changelog/v<N+1>.md`, N being the newest release tag, by the rules of *The page* in
+`.claude/commands/changelog.md`: the page and its row in the index are created when missing, the date is
+the commit's, and the opening sentence is kept true of the whole page. Discord announces the
+release with the page. An upstream `/merge` gets its line from the next commit that touches the page. A commit
+nobody sees the effect of adds nothing.
 
 **`/changelog <version>`** writes the version's page under `docs/changelog/` from the commits since
 the previous one, and commits nothing; the maintainer commits it before the release tags it.

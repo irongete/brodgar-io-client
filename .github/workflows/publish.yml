@@ -16,7 +16,7 @@ on:
 
 permissions:
   contents: write
-  actions: write   # to dispatch the Pages workflow after a release
+  actions: write   # to dispatch the Pages and the Discord workflows
 
 concurrency:
   group: publish
@@ -106,3 +106,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.publish.outputs.tag }}
         run: gh workflow run pages.yml --ref master -f "tag=$TAG"
+
+      # dispatched by name for the same reason; a beta is announced as a release is
+      - name: Announce it on Discord
+        if: steps.publish.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.publish.outputs.tag }}
+        run: gh workflow run discord.yml --ref master -f "tag=$TAG"
