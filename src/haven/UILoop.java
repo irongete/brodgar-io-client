@@ -131,7 +131,7 @@ public abstract class UILoop implements Console.Directory {
     public UI newui(UI.Runner fun) {
 	if(audio == null)
 	    audio = new Audio.Root(audiosink());
-	UI prevui, newui = new UI(wnd, audio, new Coord(wnd.size()), fun);
+	UI prevui, newui = new UI(wnd, audio, wnd.size().max(1, 1), fun);
 	newui.env = this.env;
 	newui.cons.add(this);
 	synchronized(uilock) {
@@ -705,8 +705,10 @@ public abstract class UILoop implements Console.Directory {
 	    Coord sz = loop.wnd.size();
 	    /* addon: a minimised window reports 0x0, and resizing the trees to it makes the MapView build a
 	     * zero-sized framebuffer, which GLFrameBuffer refuses with an exception that ends this thread. Keep
-	     * the last real size until the window has one again. */
-	    if((sz.x <= 0) || (sz.y <= 0))
+	     * the last real size until the window has one again. Upstream's own MINIMIZED test is folded in here
+	     * rather than left around the session's resize, so it covers the layer too; the size test stays, since
+	     * not every toolkit reports the state (NEWT never does). */
+	    if((loop.wnd.state() == Windeye.State.MINIMIZED) || (sz.x <= 0) || (sz.y <= 0))
 		sz = ui.root.sz;
 	    /* addon: (074.1) the layer's half of the dispatch, BEFORE the session's and outside its monitor, in the
 	     * session's own phase: the session's half is loop.dispatch(ui) below, which is given what this leaves. */
