@@ -5,6 +5,7 @@ previous release, its betas included.
 
 | Version | Date | |
 |---|---|---|
+| [v21](v21.md) | 2026-12-22 | The newest upstream client, and a character can enter the world while the game window is minimised. |
 | [v20](v20.md) | 2026-12-18 | Entering the world while it rains no longer crashes the client. |
 | [v19](v19.md) | 2026-11-16 | Minimising the game window no longer stops the client. |
 | [v18](v18.md) | 2026-11-10 | Addons can read curiosities and the character's abilities, and add their own lines to an item's tooltip. |

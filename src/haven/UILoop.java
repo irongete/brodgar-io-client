@@ -202,6 +202,12 @@ public abstract class UILoop implements Console.Directory {
 	return(mkui(fun));
     }
 
+    /* addon: whether `sz`, just read off the window, is no size to give a tree. Both tests, since a minimised
+     * window reports 0x0 on some toolkits and not every toolkit reports the state (NEWT never does). */
+    private static boolean nosize(Windeye wnd, Coord sz) {
+	return((wnd.state() == Windeye.State.MINIMIZED) || (sz.x <= 0) || (sz.y <= 0));
+    }
+
     /* addon: (074.1) bgui's body, callable from the constructor. bgui itself is overridden -- ClientLoop adds
      * the client's own console directory to what it builds -- and an override reached from a superclass
      * constructor reads its own fields null. */
@@ -210,7 +216,16 @@ public abstract class UILoop implements Console.Directory {
 	 * lock may be taken underneath this one. */
 	if(audio == null)
 	    audio = new Audio.Root(audiosink());
-	UI ret = new UI(wnd, audio, new Coord(wnd.size()), fun);
+	/* A session begun while the window is minimised starts at the last real size, which is the layer's, and
+	 * never without area, which the MapView's framebuffer refuses. The layer itself may: 0x0 is what WndPos
+	 * reads as "no size yet", where 1x1 would be a screen to take every window's place against. */
+	Coord sz = new Coord(wnd.size());
+	if(layer != null) {
+	    if(nosize(wnd, sz))
+		sz = layer.root.sz;
+	    sz = sz.max(1, 1);
+	}
+	UI ret = new UI(wnd, audio, sz, fun);
 	ret.env = this.env;
 	ret.cons.add(this);
 	profwire(ret);          // addon: (130.1) the backtick reaches THIS root in game, not the anchor's
@@ -704,11 +719,11 @@ public abstract class UILoop implements Console.Directory {
 	    UI layer = loop.layer;
 	    Coord sz = loop.wnd.size();
 	    /* addon: a minimised window reports 0x0, and resizing the trees to it makes the MapView build a
-	     * zero-sized framebuffer, which GLFrameBuffer refuses with an exception that ends this thread. Keep
-	     * the last real size until the window has one again. Upstream's own MINIMIZED test is folded in here
-	     * rather than left around the session's resize, so it covers the layer too; the size test stays, since
-	     * not every toolkit reports the state (NEWT never does). */
-	    if((loop.wnd.state() == Windeye.State.MINIMIZED) || (sz.x <= 0) || (sz.y <= 0))
+	     * zero-sized framebuffer, which GLFrameBuffer refuses with an exception that ends this thread. Each
+	     * tree keeps its own last size until the window has one again. Upstream's own MINIMIZED test is part of
+	     * nosize() rather than left around the session's resize, so it covers the layer too. */
+	    boolean nosize = nosize(loop.wnd, sz);
+	    if(nosize)
 		sz = ui.root.sz;
 	    /* addon: (074.1) the layer's half of the dispatch, BEFORE the session's and outside its monitor, in the
 	     * session's own phase: the session's half is loop.dispatch(ui) below, which is given what this leaves. */
@@ -732,7 +747,7 @@ public abstract class UILoop implements Console.Directory {
 		 * press still falls through where no handler cancels it (custom.md). */
 		if(!layerhot)
 		    layerhot = (layer.tooltip(layer.mc) != null);
-		if(!layer.root.sz.equals(sz)) {
+		if(!nosize && !layer.root.sz.equals(sz)) {
 		    Coord was = layer.root.sz;
 		    layer.root.resize(sz);
 		    io.brodgar.ui.WndPos.relayout(layer.root, was);   // addon: a window the user moved in the layer keeps its fraction (166)
