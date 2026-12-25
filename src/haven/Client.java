@@ -489,6 +489,8 @@ public class Client implements Console.Directory {
 	if((Bootstrap.authuser.get() != null) && (Bootstrap.authck.get() != null)) {
 	    acct = new Session.User(Bootstrap.authuser.get());
 	    cookie = Bootstrap.authck.get();
+	    if(AuthClient.istest(gameserv.host))   // addon: a cookie skips AuthClient, which does this for every other login
+		Resource.usebrodgarcache();
 	} else {
 	    String username;
 	    if(Bootstrap.authuser.get() != null) {

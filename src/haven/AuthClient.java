@@ -116,6 +116,8 @@ public class AuthClient implements Closeable {
 	    ssk.handshake();
 	    if(strictcert.get())
 		ssk.checkname(srv.host);
+	    if(istest(srv.host))   // addon: before the session, so its first resource already has the cache
+		Resource.usebrodgarcache();
 	    fin = true;
 	} finally {
 	    if(!fin)

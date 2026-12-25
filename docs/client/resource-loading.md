@@ -105,6 +105,12 @@ retry a `FileNotFoundException`, and `Pool.handle` moves on to the proxy. Both s
 same caching tee. The local cache keeps the proxy's identity for a cache `-U` (`HashDirCache.create`,
 `BaseFileCache.create`), so moving a client from the proxy to the cache re-downloads nothing.
 
+**The Brodgar test server always reads the cache.** Logging in to `AuthClient.testserv` calls
+`Resource.usebrodgarcache` before the session exists. It puts the same two sources ahead of the
+configured one, which stays last, or does nothing when `-U` already names the cache. The remote pool is
+the process's, so they stay for every session until the client closes. `Pool.sources` is a
+copy-on-write list for this: the loaders may be walking it.
+
 An empty stream is `FileNotFoundException("empty file")` on purpose: custom clients have been seen to leave
 zero-length files in the disk cache under a resource's name, and the tee is what wrote them.
 

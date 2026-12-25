@@ -566,7 +566,7 @@ public class Resource implements Serializable {
     public static class Pool {
 	public int nloaders = 2;
 	private final Collection<Loader> loaders = new LinkedList<Loader>();
-	private final List<ResSource> sources = new LinkedList<ResSource>();
+	private final List<ResSource> sources = new java.util.concurrent.CopyOnWriteArrayList<ResSource>(); // addon: usebrodgarcache adds to it while the loaders walk it
 	private final Map<String, Resource> cache = new CacheMap<String, Resource>();
 	private final PrioQueue<Queued> queue = new PrioQueue<Queued>();
 	private final Map<String, Queued> queued = new HashMap<String, Queued>();
@@ -1025,17 +1025,37 @@ public class Resource implements Serializable {
      * five kept-alive connections per host. Any other source keeps the game's own two. */
     public static final int BRODGAR_CACHE_LOADERS = 4;
 
-    public static void addurl(URI uri) {
-	if(isbrodgarcache(uri)) {
-	    remote().nloaders = BRODGAR_CACHE_LOADERS;
-	    addsrc(new BrodgarCacheSource(uri));
-	    addsrc(new HttpSource(BRODGAR_CACHE_FALLBACK));
-	} else {
-	    addsrc(new HttpSource(uri));
-	}
+    public static synchronized void addurl(URI uri) {
+	Pool remote = remote();
+	if(netsrc < 0)
+	    netsrc = remote.sources.size();
+	if(isbrodgarcache(uri))
+	    addbrodgarcache(uri, remote.sources.size());
+	else
+	    remote.add(caching(new HttpSource(uri)));
     }
 
-    private static void addsrc(ResSource src) {
+    /* addon: where the network sources begin in the remote pool, -1 while it has none, and whether the
+     * brodgar.io resource cache is one of them. */
+    private static int netsrc = -1;
+    private static boolean brodgarcache = false;
+
+    private static void addbrodgarcache(URI uri, int at) {
+	Pool remote = remote();
+	remote.nloaders = BRODGAR_CACHE_LOADERS;
+	remote.sources.addAll(at, Arrays.asList(caching(new BrodgarCacheSource(uri)), caching(new HttpSource(BRODGAR_CACHE_FALLBACK))));
+	brodgarcache = true;
+    }
+
+    /* addon: the Brodgar test server names resources only the brodgar.io resource cache has, so connecting to
+     * it puts the cache ahead of whatever -U names, which stays behind it. The pool is the whole client's,
+     * so it holds for every session until the client closes. */
+    public static synchronized void usebrodgarcache() {
+	if(!brodgarcache)
+	    addbrodgarcache(Utils.uri("https://" + BRODGAR_CACHE_HOST + "/"), (netsrc < 0) ? remote().sources.size() : netsrc);
+    }
+
+    private static ResSource caching(ResSource src) {
 	if(prscache != null) {
 	    class Caching extends TeeSource {
 		private final transient ResCache cache;
@@ -1047,7 +1067,7 @@ public class Resource implements Serializable {
 	    }
 	    src = new Caching(src, prscache);
 	}
-	remote().add(src);
+	return(src);
     }
 
     public static class LoadException extends RuntimeException {
