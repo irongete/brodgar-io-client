@@ -213,13 +213,16 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 	}
 
 	public Session connect(UI ui) throws InterruptedException {
+	    /* addon: the configured game address and port are the configured server's, never the test server's */
+	    boolean test = AuthClient.istest(server.host);
+	    int gport = test ? 1870 : gameport.get();
 	    if(auth == null) {
 		ui.uimsg(1, "prg", "Authenticating...");
 		try(AuthClient cl = new AuthClient(server)) {
 		    auth = authmech.authenticate(cl);
 		    if(Connection.encrypt.get())
 			auth.acct.alias(cl.getalias());
-		    hosts = cl.gethosts(new NamedSocketAddress(server.host, gameport.get()));
+		    hosts = cl.gethosts(new NamedSocketAddress(server.host, gport));
 		    authaddr = cl.address();
 		} catch(ClosedByInterruptException e) {
 		    throw(new InterruptedException());
@@ -233,7 +236,7 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 	    }
 	    try {
 		List<InetSocketAddress> addrs = new ArrayList<>();
-		NamedSocketAddress ea = gameserv.get();
+		NamedSocketAddress ea = test ? null : gameserv.get();
 		if(ea != null) {
 		    for(InetAddress addr : InetAddress.getAllByName(ea.host))
 			addrs.add(new InetSocketAddress(addr, ea.port));
@@ -242,7 +245,7 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 		} else {
 		    if(hosts.isEmpty()) {
 			for(InetAddress addr : InetAddress.getAllByName(server.host))
-			    addrs.add(new InetSocketAddress(addr, gameport.get()));
+			    addrs.add(new InetSocketAddress(addr, gport));
 			if(addrs.isEmpty())
 			    throw(new UnknownHostException(ea.host));
 		    } else {
@@ -381,7 +384,11 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 		c = initmech();
 	    if(c == null) {
 		ui.uimsg(1, "login");
-		Message msg = getmsg(m -> ((m.id == 1) && (m.name == "login")));
+		Message msg = getmsg(m -> ((m.id == 1) && ((m.name == "login") || (m.name == "testserver"))));
+		/* addon: the server is fixed for the life of a Bootstrap, and with it every saved name and token
+		 * it reads, so the other server is another Bootstrap with a login screen of its own. */
+		if(msg.name == "testserver")
+		    return(((Boolean)msg.args[0]) ? new Bootstrap(AuthClient.testserv) : new Bootstrap());
 		AuthClient.Credentials creds = (AuthClient.Credentials)msg.args[0];
 		logincreds = creds;
 		c = credauth(creds, (Boolean)msg.args[1]);

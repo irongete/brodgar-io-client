@@ -40,7 +40,10 @@ import java.math.BigInteger;
 public class AuthClient implements Closeable {
     public static final int DEFPORT = 1871;
     public static final Config.Variable<Boolean> strictcert = Config.Variable.propb("haven.auth-cert-strict", true);
-    private static final SslHelper ssl;
+    /* addon: the Brodgar test server, chosen by the box on the login screen. Its certificate signs itself, so it
+     * is pinned in a trust store of its own: neither server's certificate is accepted from the other. */
+    public static final NamedSocketAddress testserv = new NamedSocketAddress("game.brodgar.io", DEFPORT);
+    private static final SslHelper ssl, testssl;
     private SocketChannel sk;
     private SslChannel ssk;
     private final InputStream skin;
@@ -48,8 +51,10 @@ public class AuthClient implements Closeable {
     
     static {
 	ssl = new SslHelper();
+	testssl = new SslHelper();
 	try {
 	    ssl.trust(Resource.class.getResourceAsStream("authsrv.crt"));
+	    testssl.trust(Resource.class.getResourceAsStream("authsrv-brodgar.crt"));
 	} catch(Exception e) {
 	    throw(new RuntimeException(e));
 	}
@@ -98,11 +103,16 @@ public class AuthClient implements Closeable {
 	public boolean isOpen() {return(bk.isOpen());}
     }
 
+    // addon: whether this is the Brodgar test server
+    public static boolean istest(String host) {
+	return(testserv.host.equalsIgnoreCase(host));
+    }
+
     private void connect(NamedSocketAddress srv, boolean obf) throws IOException {
 	boolean fin = false;
 	sk = Utils.connect(srv);
 	try {
-	    ssk = new SslChannel(obf ? new Obfuscation(sk) : sk, ssl.engine(srv.host, srv.port));
+	    ssk = new SslChannel(obf ? new Obfuscation(sk) : sk, (istest(srv.host) ? testssl : ssl).engine(srv.host, srv.port));
 	    ssk.handshake();
 	    if(strictcert.get())
 		ssk.checkname(srv.host);

@@ -5,6 +5,7 @@ previous release, its betas included.
 
 | Version | Date | |
 |---|---|---|
+| [v22](v22.md) | 2026-12-25 | The login screen can log in to the Brodgar test server. |
 | [v21](v21.md) | 2026-12-22 | The newest upstream client, and a character can enter the world while the game window is minimised. |
 | [v20](v20.md) | 2026-12-18 | Entering the world while it rains no longer crashes the client. |
 | [v19](v19.md) | 2026-11-16 | Minimising the game window no longer stops the client. |

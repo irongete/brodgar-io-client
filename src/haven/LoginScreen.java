@@ -41,6 +41,7 @@ public class LoginScreen extends Widget {
     private Text error, progress;
     private Widget cancel;
     private Button optbtn;
+    private final CheckBox testbox;   // addon: the Brodgar test server
     private OptWnd opts;
 
     private String getpref(String name, String def) {
@@ -55,9 +56,15 @@ public class LoginScreen extends Widget {
 	add(new Img(bg), Coord.z);
 	optbtn = adda(new Button(UI.scale(100), "Options"), pos("cbl").add(10, -10), 0, 1);
 	optbtn.setgkey(GameUI.kb_opt);
-	if(HttpStatus.mond.get() != null)
+	boolean test = AuthClient.istest(confname);   // addon: the status is the official server's
+	if((HttpStatus.mond.get() != null) && !test)
 	    adda(new StatusLabel(HttpStatus.mond.get(), 1.0), sz.x - UI.scale(10), UI.scale(10), 1.0, 0.0);
-	switch(authmech.get()) {
+	/* addon: ticked is this screen's own server and nothing remembered, so a new screen starts unticked.
+	 * A click asks Bootstrap for the other server's screen. Hidden while a login is under way. */
+	testbox = new CheckBox("Brodgar test server");
+	testbox.state(() -> test).set(val -> wdgmsg("testserver", val));
+	adda(testbox, pos("cbr").adds(-10, -4), 1, 1).hide();
+	switch(test ? "native" : authmech.get()) {
 	case "native":
 	    login = new Credbox();
 	    break;
@@ -168,8 +175,10 @@ public class LoginScreen extends Widget {
 	    // addon: Steam login beside the native one. Upstream offers Steam only as a whole other screen
 	    // (authmech=steam, the Steambox below); this button hands the same SteamCreds to the same login
 	    // path, so the account the player's Steam account is linked to logs in from the native screen.
-	    adda(new Button(UI.scale(200), "Log in with Steam"), pos("cmid").y(exec.pos("bl").y).adds(0, 4), 0.5, 0.0)
-		.action(this::steam);
+	    // Not for the test server: the ticket it sends is good for the official one.
+	    if(!AuthClient.istest(confname))
+		adda(new Button(UI.scale(200), "Log in with Steam"), pos("cmid").y(exec.pos("bl").y).adds(0, 4), 0.5, 0.0)
+		    .action(this::steam);
 	    pack();
 	}
 
@@ -353,6 +362,7 @@ public class LoginScreen extends Widget {
 
     private void mklogin() {
 	login.show();
+	testbox.show();
 	progress(null);
     }
 
@@ -376,6 +386,7 @@ public class LoginScreen extends Widget {
 
     private void clear() {
 	login.hide();
+	testbox.hide();
 	progress(null);
     }
 
