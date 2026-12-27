@@ -49,6 +49,7 @@ public class DrawOffset extends GAttrib {
 		    dro.off = Coord3f.of(0, 0, off);
 		}
 	    }
+	    io.brodgar.world.Floor.parse(g, msg);   // addon: past the height, what of the object is a floor, if any
 	}
     }
 }

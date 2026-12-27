@@ -620,6 +620,10 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
     }
 
     public Placer placer() {
+	/* addon: a height the server sends (OD_ZOFF) counts from the map surface, which over water is the
+	 * water and not its bottom, and what stands at it stands upright, whatever its resource asks for. */
+	if(getattr(DrawOffset.class) != null)
+	    return(glob.map.mapplace);
 	Drawable d = getattr(Drawable.class);
 	if(d != null) {
 	    Placer ret = d.placer();

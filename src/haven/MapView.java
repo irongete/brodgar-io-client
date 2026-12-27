@@ -4296,7 +4296,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	return(Pipe.Op.compose(curclickbasic, camera, conf.state().get(FrameInfo.slot)));
     }
 
-    private void checkmapclick(Render out, Pipe.Op basic, Coord c, Consumer<Coord2d> cb) {
+    private void checkmapclick(Render out, Pipe.Op basic, Coord c, Consumer<Coord2d> gcb) {
+	/* addon: an object that says it is a floor (io.brodgar.world.Floor) is ground too, where it is in front
+	 * of the terrain. Taken here with the camera the pick is drawn with; with no such object, cb is gcb. */
+	Consumer<Coord2d> cb = io.brodgar.world.Floor.pick(glob, () -> viewray(c), gcb);
 	new Object() {
 	    MapClick cut;
 	    Coord2d pos;
@@ -4826,6 +4829,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 
 	public void move(Coord2d c, double a) {
 	    super.move(c, a);
+	    io.brodgar.world.Floor.stand(this);   // addon: at the height of the floor it is over, if any
 	    updated();
 	}
 
@@ -5181,6 +5185,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
     }
 
+    /* addon: the ends of the pointer's ray at `pc` (map-view pixels), on the near and the far plane, in the
+     * scene's coords, whose y runs the other way from the map's; null with a view that has no inverse. */
+    private Coord3f[] viewray(Coord pc) {
+	Pipe st = basic.state();
+	Matrix4f inv = Homo3D.prjxf(st).mul(Homo3D.camxf(st)).mul(Homo3D.locxf(st)).invert();
+	if(inv == null)
+	    return(null);
+	float nx = ((pc.x * 2f) / sz.x) - 1f, ny = 1f - ((pc.y * 2f) / sz.y);
+	Coord3f a = inv.mul4(HomoCoord4f.of(nx, ny, -1f, 1f)).pdiv();
+	Coord3f b = inv.mul4(HomoCoord4f.of(nx, ny, 1f, 1f)).pdiv();
+	return(new Coord3f[] {a, b});
+    }
+
     /* addon: where the pointer's ray at `pc` (map-view pixels) comes down to the horizontal plane at the
      * character's height, in map coords; null with no character, a ray that does not come down to it,
      * or a meeting past the far plane. The pick pass answers for every drawn surface; this is only for
@@ -5192,13 +5209,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	} catch(Loading e) {
 	    return(null);
 	}
-	Pipe st = basic.state();
-	Matrix4f inv = Homo3D.prjxf(st).mul(Homo3D.camxf(st)).mul(Homo3D.locxf(st)).invert();
-	if(inv == null)
+	Coord3f[] ray = viewray(pc);
+	if(ray == null)
 	    return(null);
-	float nx = ((pc.x * 2f) / sz.x) - 1f, ny = 1f - ((pc.y * 2f) / sz.y);
-	Coord3f a = inv.mul4(HomoCoord4f.of(nx, ny, -1f, 1f)).pdiv();
-	Coord3f b = inv.mul4(HomoCoord4f.of(nx, ny, 1f, 1f)).pdiv();
+	Coord3f a = ray[0], b = ray[1];
 	float dz = b.z - a.z;
 	if(Math.abs(dz) < 1e-6f)
 	    return(null);

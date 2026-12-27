@@ -41,8 +41,9 @@ public class AuthClient implements Closeable {
     public static final int DEFPORT = 1871;
     public static final Config.Variable<Boolean> strictcert = Config.Variable.propb("haven.auth-cert-strict", true);
     /* addon: the Brodgar test server, chosen by the box on the login screen. Its certificate signs itself, so it
-     * is pinned in a trust store of its own: neither server's certificate is accepted from the other. */
-    public static final NamedSocketAddress testserv = new NamedSocketAddress("game.brodgar.io", DEFPORT);
+     * is pinned in a trust store of its own: neither server's certificate is accepted from the other. A
+     * development run names another one, such as its own localhost, with -Dhaven.testserver. */
+    public static final NamedSocketAddress testserv = Config.Variable.proph("haven.testserver", DEFPORT, new NamedSocketAddress("game.brodgar.io", DEFPORT)).get();
     private static final SslHelper ssl, testssl;
     private SocketChannel sk;
     private SslChannel ssk;
